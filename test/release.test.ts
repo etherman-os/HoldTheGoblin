@@ -33,6 +33,6 @@ test('release preflight rejects changed bytes, invalid versions and moved tags',
     });
     assert.equal(result.status === 0, ok, result.stderr);
     assert.equal(existsSync(path.join(cwd, 'holdthegoblin-0.1.3.tgz')), ok);
-    if (ok) assert.equal(readFileSync(path.join(cwd, 'out'), 'utf8').trim(), 'PACKAGE_FILE=holdthegoblin-0.1.3.tgz');
+    if (ok) assert.deepEqual(readFileSync(path.join(cwd, 'out'), 'utf8').trim().split('='), ['PACKAGE_FILE', 'holdthegoblin-0.1.3.tgz']);
   }
 });
