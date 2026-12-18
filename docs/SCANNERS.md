@@ -56,3 +56,9 @@ References:
 - Keep scanner installation steps before `holdthegoblin verify`.
 - Review scanner action pins and binary versions as part of CI maintenance.
 - If a repository intentionally cannot run a scanner, document that decision and disable it in `.holdthegoblin/config.json`; strict/release workflows surface scanner disablement as a policy-floor finding.
+
+## Repository security gate
+
+Run `bash scripts/security-check.sh` from this checkout with npm and Docker available. CI runs the same script in a separate read-only job and the release workflow runs it before publishing. The npm audit threshold is high. Semgrep runs the four repository rules in `.github/semgrep.yml` against TypeScript and JavaScript in `src` and `scripts` with network access disabled. Trivy checks the working tree and lockfile, including development dependencies, at HIGH and CRITICAL severity. It needs network access for scanner databases. Review both upstream images and their digests on upgrades.
+
+Scanner failures stop this job. Local `verify` and `release:check` still discover native binaries independently. Missing CLIs remain visible as skipped checks. Truncated, malformed and incomplete reports block verification. Readiness scores local binary availability independently of Docker scans.

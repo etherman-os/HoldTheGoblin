@@ -71,14 +71,26 @@ The demo uses the real `holdthegoblin hook claude` entrypoint, not a mocked deci
 | Observability | Writes evidence reports, redacted policy decision events, JSONL event logs, and Langfuse/AgentOps-compatible export payloads under `.holdthegoblin/`. |
 | MCP | Exposes verifier, readiness scoring, read-only config validation, policy evaluation, risk assessment, checkpoint, handoff, deploy, test generation, and observability tools over stdio or Streamable HTTP. |
 
+## Review a project locally
+
+```bash
+htg verify
+htg readiness --format html > .holdthegoblin/readiness.html
+```
+
+Open the HTML file to review six readiness checks, policy decisions by host and verification counts from up to 100 recent local events. The page runs offline and omits command arguments and raw event data. A project rated `at-risk` still produces a page and returns exit code 1.
+
+For Linux isolation, use `htg sandbox -- npm run typecheck` or `htg verify --sandbox-tests`. Commands run without external networking in disposable workspaces. Git, scanners and reporting remain on the host. Review [requirements, input visibility and limits](docs/SANDBOX.md) before use.
+
 ## Commands
 
 ```bash
 holdthegoblin --version
 holdthegoblin wrap --agent claude-code|cursor|codex|warp|all [path]
 holdthegoblin init --agent claude-code|cursor|codex|warp|all [--mode relaxed|balanced|strict]
-holdthegoblin verify [--format text|json|markdown|html] [--github-step-summary] [--github-annotations]
-holdthegoblin readiness [--format text|json] [--verify]
+holdthegoblin sandbox -- executable [arguments...]
+holdthegoblin verify [--sandbox-tests] [--format text|json|markdown|html] [--github-step-summary] [--github-annotations]
+holdthegoblin readiness [--format text|json|html] [--verify]
 holdthegoblin hook claude
 holdthegoblin checkpoint create|list|rollback [--id latest] [--delete-new]
 holdthegoblin handoff validate --schema schema.json --input payload.json

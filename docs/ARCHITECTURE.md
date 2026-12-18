@@ -10,6 +10,9 @@ HoldTheGoblin is a local-first verifier with these integration surfaces:
 
 ## Internal Module Boundaries
 
+- `src/core/sandbox.ts` stages filtered inputs for explicitly isolated Linux commands. The runner owns process lifetimes and output handling. See [sandbox scope](SANDBOX.md).
+- `src/core/dashboard.ts` renders a script-free HTML snapshot from readiness checks and aggregated local events.
+
 - `src/cli/args.ts` parses flags from one argument list, including repeatable values; CLI command handlers remain in `src/cli.ts`.
 - `src/mcp.ts` composes the MCP server; `src/mcp/http.ts` handles HTTP transport and the tool registration modules group project, checkpoint/handoff, policy, and workflow operations.
 - `src/mcp/context.ts` resolves requested project roots and checks physical path containment when a launch root is configured. This is a root-selection guard, not a filesystem or command-execution sandbox.
