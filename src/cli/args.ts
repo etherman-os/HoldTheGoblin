@@ -78,7 +78,7 @@ function commandAcceptsSubcommand(command: string | undefined): boolean {
   return new Set(['hook', 'checkpoint', 'handoff', 'risk', 'config', 'deploy', 'observability', 'tests', 'models']).has(command ?? '');
 }
 
-const BOOLEAN_FLAGS = new Set(['delete-new', 'dry-run', 'send', 'help', 'h', 'allow-dangerous', 'github-step-summary', 'github-annotations', 'verify']);
+const BOOLEAN_FLAGS = new Set(['sandbox-tests', 'delete-new', 'dry-run', 'send', 'help', 'h', 'allow-dangerous', 'github-step-summary', 'github-annotations', 'verify']);
 
 function parseBooleanValue(value: string, key: string): boolean {
   if (value === 'true') return true;

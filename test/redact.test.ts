@@ -340,3 +340,9 @@ test('report writer rejects symlinked runs directory before creating reports out
   assert.throws(() => writeReports(root, result), /runtime directory must not be a symlink/);
   assert.equal(existsSync(path.join(outside, `${result.runId}.json`)), false);
 });
+
+test('long scanner output preserves ordinary text and masks URL credentials', () => {
+  const prefix = 'x'.repeat(120_000);
+  const text = prefix + ' https://user:example@localhost/path';
+  assert.equal(redactSensitiveText(text), prefix + ' https://[redacted]@localhost/path');
+});

@@ -17,7 +17,7 @@ import { readPackageVersion } from './core/package.js';
 import { resolveExistingInsideProject, resolveInsideProject } from './core/paths.js';
 import { auditPolicyDecision, evaluateToolCallPreflight } from './core/preflight.js';
 import { assessReadiness, renderReadinessText } from './core/readiness.js';
-import { commandExists } from './core/runner.js';
+import { commandExists, runShell } from './core/runner.js';
 import { CONFIG_JSON_SCHEMA, configPath, loadConfig, validateConfigFile, validateProjectConfig } from './core/config.js';
 import { generateTests, type TestGenerationProvider } from './core/testgen.js';
 import { verify } from './core/verify.js';
@@ -26,7 +26,24 @@ import { parseArgs, stringFlag, numberFlag, booleanFlag, collectFlags, type Pars
 import { isMcpLoopbackHost } from './mcp/binding.js';
 
 async function main(): Promise<number> {
-  const args = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (argv[0] === 'sandbox' && argv[1] === '--') {
+    const target = argv.slice(2);
+    if (!target.length) throw new Error('Usage: holdthegoblin sandbox -- executable [arguments...]');
+    const result = await runShell({
+      id: 'sandbox', label: 'Sandbox command', kind: 'doctor', reason: 'Explicit sandbox invocation',
+      command: target[0], argv: target, required: true,
+    }, { cwd: process.cwd(), timeoutMs: 120_000, retries: 0, sandbox: true });
+    process.stdout.write(result.stdout);
+    process.stderr.write(result.stderr);
+    if (result.stdoutTruncated || result.stderrTruncated) console.error('Sandbox output was truncated.');
+    if (result.timedOut) console.error('Sandbox command timed out.');
+    return result.timedOut ? 124 : result.exitCode ?? 1;
+  }
+  const args = parseArgs(argv);
+  if ('sandbox' in args.flags || ('sandbox-tests' in args.flags && args.command !== 'verify')) {
+    throw new Error('Use sandbox -- executable [arguments...] or verify --sandbox-tests.');
+  }
   if (args.command === '--version' || args.command === '-v' || args.command === 'version') {
     console.log(readPackageVersion());
     return 0;
@@ -34,6 +51,7 @@ async function main(): Promise<number> {
   const root = await findGitRoot(process.cwd());
 
   try {
+    if (args.command === 'sandbox' && !args.flags.help) throw new Error('Usage: holdthegoblin sandbox -- executable [arguments...]');
     if (args.flags.help || args.flags.h) {
       printHelp();
       return 0;
@@ -118,7 +136,7 @@ async function cmdVerify(args: ParsedArgs, root: string): Promise<number> {
   if (booleanFlag(args, 'github-annotations') && (format === 'json' || format === 'html')) {
     throw new Error('--github-annotations writes workflow commands to stdout and cannot be combined with json or html format.');
   }
-  const result = await verify({ root });
+  const result = await verify({ root, sandboxTests: booleanFlag(args, 'sandbox-tests') });
   if (booleanFlag(args, 'github-step-summary')) writeGithubStepSummary(result);
   if (booleanFlag(args, 'github-annotations')) writeGithubAnnotations(result);
   if (format === 'json') {
@@ -454,7 +472,8 @@ Usage:
   holdthegoblin --version
   holdthegoblin init --agent claude-code|cursor|codex|warp|all [--mode relaxed|balanced|strict]
   holdthegoblin wrap --agent claude-code|cursor|codex|warp|all [path]
-  holdthegoblin verify [--format text|json|markdown|html] [--github-step-summary] [--github-annotations]
+  holdthegoblin sandbox -- executable [arguments...]  (Linux, offline disposable workspace)
+  holdthegoblin verify [--sandbox-tests] [--format text|json|markdown|html] [--github-step-summary] [--github-annotations]
   holdthegoblin readiness [--format text|json] [--verify]
   holdthegoblin hook claude
   holdthegoblin checkpoint create|list|rollback [--id latest] [--delete-new]
@@ -475,6 +494,7 @@ Usage:
   holdthegoblin demo
 
 Notes:
+  --sandbox-tests isolates test, lint and typecheck commands only. Git, scanners and reporting stay on the host.
   verify writes .holdthegoblin/latest.md, .holdthegoblin/latest.html, and immutable .holdthegoblin/runs/<run-id> reports.
   verify --format selects stdout format only.
   readiness scores local guard coverage, CI gates, scanner availability, policy posture, evidence hygiene, and latest verify evidence.
