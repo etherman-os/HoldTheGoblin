@@ -2,7 +2,7 @@
 
 Copy [the workflow](holdthegoblin-verify.yml) into `.github/workflows/holdthegoblin.yml` in the repository you want to check. Run it once and select the `verify` check in your branch rules if a failure should block merging.
 
-The workflow downloads the [v0.1.3 GitHub release](https://github.com/etherman-os/HoldTheGoblin/releases/tag/v0.1.3) and checks the archive against a pinned SHA-256 digest. Update the release URL and digest together. Node runs the verifier even if your project uses another language.
+The workflow downloads the [v0.2.0 GitHub release](https://github.com/etherman-os/HoldTheGoblin/releases/tag/v0.2.0) and checks the archive against a pinned SHA-256 digest. Update the release URL and digest together. Node runs the verifier even if your project uses another language.
 
 ## Adapt the workflow
 
