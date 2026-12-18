@@ -22,12 +22,8 @@ import { CONFIG_JSON_SCHEMA, configPath, loadConfig, validateConfigFile, validat
 import { generateTests, type TestGenerationProvider } from './core/testgen.js';
 import { verify } from './core/verify.js';
 
-interface ParsedArgs {
-  command?: string;
-  subcommand?: string;
-  flags: Record<string, string | boolean>;
-  rest: string[];
-}
+import { parseArgs, stringFlag, numberFlag, booleanFlag, collectFlags, type ParsedArgs } from './cli/args.js';
+import { isMcpLoopbackHost } from './mcp/binding.js';
 
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
@@ -317,7 +313,7 @@ async function cmdMcpHttp(args: ParsedArgs, root: string): Promise<number> {
   const { runMcpHttpServer } = await import('./mcp.js');
   const host = stringFlag(args, 'host') ?? '127.0.0.1';
   const cliToken = stringFlag(args, 'auth-token');
-  if (cliToken && !isLoopbackHost(host)) {
+  if (cliToken && !isMcpLoopbackHost(host)) {
     throw new Error('Use HOLDTHEGOBLIN_MCP_HTTP_TOKEN instead of --auth-token when binding MCP HTTP outside loopback.');
   }
   await runMcpHttpServer({
@@ -328,10 +324,6 @@ async function cmdMcpHttp(args: ParsedArgs, root: string): Promise<number> {
     root,
   });
   return 0;
-}
-
-function isLoopbackHost(host: string): boolean {
-  return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 }
 
 async function cmdDeploy(args: ParsedArgs, root: string): Promise<number> {
@@ -449,86 +441,6 @@ function fileContains(file: string, needle: string): boolean {
   } catch {
     return false;
   }
-}
-
-function parseArgs(argv: string[]): ParsedArgs {
-  const [command, maybeSubcommand, ...tail] = argv;
-  const hasSubcommand = commandAcceptsSubcommand(command) && maybeSubcommand && !maybeSubcommand.startsWith('-');
-  const rest = hasSubcommand ? tail : maybeSubcommand ? [maybeSubcommand, ...tail] : [];
-  const flags: Record<string, string | boolean> = {};
-  const positional: string[] = [];
-
-  for (let i = 0; i < rest.length; i += 1) {
-    const item = rest[i];
-    if (!item.startsWith('--')) {
-      positional.push(item);
-      continue;
-    }
-    const keyValue = item.slice(2);
-    const eq = keyValue.indexOf('=');
-    if (eq >= 0) {
-      const key = keyValue.slice(0, eq);
-      const value = keyValue.slice(eq + 1);
-      flags[key] = BOOLEAN_FLAGS.has(key) ? parseBooleanValue(value, key) : value;
-      continue;
-    }
-    if (BOOLEAN_FLAGS.has(keyValue)) {
-      const next = rest[i + 1];
-      if (next === 'true' || next === 'false') {
-        flags[keyValue] = next === 'true';
-        i += 1;
-      } else {
-        flags[keyValue] = true;
-      }
-      continue;
-    }
-    const next = rest[i + 1];
-    if (next && !next.startsWith('--')) {
-      flags[keyValue] = next;
-      i += 1;
-    } else {
-      flags[keyValue] = true;
-    }
-  }
-
-  return { command, subcommand: hasSubcommand ? maybeSubcommand : undefined, flags, rest: positional };
-}
-
-function stringFlag(args: ParsedArgs, key: string): string | undefined {
-  const value = args.flags[key];
-  return typeof value === 'string' ? value : undefined;
-}
-
-function numberFlag(args: ParsedArgs, key: string): number | undefined {
-  const value = stringFlag(args, key);
-  if (value === undefined) return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function booleanFlag(args: ParsedArgs, key: string): boolean {
-  return args.flags[key] === true;
-}
-
-function collectFlags(args: ParsedArgs, key: string): string[] {
-  const values: string[] = [];
-  for (let i = 0; i < process.argv.length; i += 1) {
-    if (process.argv[i] === `--${key}` && process.argv[i + 1]) values.push(process.argv[i + 1]);
-    if (process.argv[i].startsWith(`--${key}=`)) values.push(process.argv[i].slice(key.length + 3));
-  }
-  return values;
-}
-
-function commandAcceptsSubcommand(command: string | undefined): boolean {
-  return new Set(['hook', 'checkpoint', 'handoff', 'risk', 'config', 'deploy', 'observability', 'tests', 'models']).has(command ?? '');
-}
-
-const BOOLEAN_FLAGS = new Set(['delete-new', 'dry-run', 'send', 'help', 'h', 'allow-dangerous', 'github-step-summary', 'github-annotations', 'verify']);
-
-function parseBooleanValue(value: string, key: string): boolean {
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  throw new Error(`--${key} expects true or false.`);
 }
 
 function providerHelpList(): string {

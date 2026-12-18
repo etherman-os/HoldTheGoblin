@@ -13,6 +13,7 @@ test('normalizes windows and posix separators to posix paths', () => {
 test('rejects project path escapes', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'htg-paths-'));
   assert.equal(resolveInsideProject(root, 'inside.txt'), path.join(root, 'inside.txt'));
+  assert.equal(resolveInsideProject(root, '..notes/file.txt'), path.join(root, '..notes/file.txt'));
   assert.throws(() => resolveInsideProject(root, '../outside.txt'), /escapes project root/);
   assert.throws(() => resolveInsideProject(root, path.join(tmpdir(), 'outside.txt')), /escapes project root/);
 });

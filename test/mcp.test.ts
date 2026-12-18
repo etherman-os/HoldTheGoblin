@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createRootResolver } from '../src/mcp/context.js';
 import { readEvents } from '../src/core/events.js';
 import { createMcpServer, runMcpHttpServer } from '../src/mcp.js';
 
@@ -85,4 +88,44 @@ test('mcp readiness tool returns the readiness schema', async () => {
   const result = JSON.parse(response.content[0].text) as { schema?: string; status?: string };
   assert.equal(result.schema, 'holdthegoblin.readiness.v1');
   assert.equal(result.status, 'at-risk');
+});
+
+
+test('MCP root resolver rejects physical path escapes and accepts in-root directories', async (t) => {
+  const base = mkdtempSync(path.join(tmpdir(), 'htg-mcp-boundary-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const root = path.join(base, 'root');
+  const outside = path.join(base, 'outside');
+  const inside = path.join(root, 'inside');
+  mkdirSync(inside, { recursive: true });
+  mkdirSync(outside);
+  symlinkSync(outside, path.join(root, 'escape'), 'junction');
+  symlinkSync(inside, path.join(root, 'alias'), 'junction');
+
+  const resolveRoot = createRootResolver(root);
+  assert.equal(await resolveRoot(root), realpathSync(root));
+  assert.equal(await resolveRoot(path.join(root, 'alias')), realpathSync(inside));
+  await assert.rejects(resolveRoot(outside), /MCP root escapes server root/);
+  await assert.rejects(resolveRoot(path.join(root, 'escape')), /MCP root escapes server root/);
+});
+
+test('MCP public tool list is preserved across registration modules', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'htg-mcp-list-'));
+  const server = createMcpServer({ root });
+  const client = new Client({ name: 'htg-test', version: '1.0.0' });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  t.after(async () => {
+    await client.close();
+    await server.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+    'config_validate', 'verify', 'readiness', 'doctor', 'checkpoint_create',
+    'checkpoint_list', 'checkpoint_rollback', 'handoff_validate', 'policy_evaluate',
+    'risk_assess', 'events', 'deploy_run', 'observability_export', 'tests_generate',
+    'models_providers',
+  ].sort());
 });
