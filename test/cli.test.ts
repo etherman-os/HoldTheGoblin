@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -148,4 +148,23 @@ test('mcp-http rejects literal auth token flag outside loopback', () => {
       return true;
     }
   );
+});
+
+test('readiness HTML displays aggregate decisions without copying raw event data', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'htg-dashboard-'));
+  const app = path.join(root, '.holdthegoblin');
+  mkdirSync(app);
+  const event = {
+    type: 'policy', summary: '<script>rawPayload()</script>',
+    data: { event: { host: 'mcp', action: 'sensitive input' }, decision: { decision: 'deny' } },
+  };
+  writeFileSync(path.join(app, 'events.jsonl'), JSON.stringify(event) + '\n');
+  const result = spawnSync(process.execPath, [cli, 'readiness', '--format', 'html'], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 1); // at-risk stays at-risk in HTML mode
+  assert.match(result.stdout, /^<!doctype html>/);
+  assert.match(result.stdout, /Denied <b>1<\/b>/);
+  assert.match(result.stdout, /MCP <b>1<\/b>/);
+  assert.match(result.stdout, /default-src 'none'/);
+  assert.doesNotMatch(result.stdout, /rawPayload|sensitive input|<script|<iframe|<link/);
+  assert.equal(existsSync(path.join(app, 'runs')), false);
 });

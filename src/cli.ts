@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createCheckpoint, listCheckpoints, rollbackCheckpoint } from './core/checkpoint.js';
 import { detectProject } from './core/detect.js';
 import { runDeployPlan, writeExampleDeployPlan } from './core/deploy.js';
+import { renderDashboard } from './core/dashboard.js';
 import { readEvents } from './core/events.js';
 import { findGitRoot } from './core/git.js';
 import { validateHandoffFiles } from './core/handoff.js';
@@ -155,10 +156,12 @@ async function cmdVerify(args: ParsedArgs, root: string): Promise<number> {
 
 async function cmdReadiness(args: ParsedArgs, root: string): Promise<number> {
   const format = stringFlag(args, 'format') ?? 'text';
-  if (!['text', 'json'].includes(format)) throw new Error('readiness --format must be text or json.');
+  if (!['text', 'json', 'html'].includes(format)) throw new Error('readiness --format must be text, json or html.');
   const result = await assessReadiness({ root, runVerify: booleanFlag(args, 'verify') });
   if (format === 'json') {
     console.log(JSON.stringify(result, null, 2));
+  } else if (format === 'html') {
+    console.log(renderDashboard(result, readEvents(root, 100)));
   } else {
     console.log(renderReadinessText(result));
   }
@@ -474,7 +477,7 @@ Usage:
   holdthegoblin wrap --agent claude-code|cursor|codex|warp|all [path]
   holdthegoblin sandbox -- executable [arguments...]  (Linux, offline disposable workspace)
   holdthegoblin verify [--sandbox-tests] [--format text|json|markdown|html] [--github-step-summary] [--github-annotations]
-  holdthegoblin readiness [--format text|json] [--verify]
+  holdthegoblin readiness [--format text|json|html] [--verify]
   holdthegoblin hook claude
   holdthegoblin checkpoint create|list|rollback [--id latest] [--delete-new]
   holdthegoblin handoff validate --schema schema.json --input payload.json
