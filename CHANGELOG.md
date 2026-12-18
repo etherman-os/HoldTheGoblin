@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-18
 
-- Added explicit Linux isolation through `sandbox --` and `verify --sandbox-tests`.
-- Added an offline HTML readiness dashboard with aggregate policy and verification activity.
-- Added pinned scanner containers, npm audit and project-level Claude Code PreToolUse wiring.
-- Hardened hook validation, scanner evidence checks and URL redaction on large outputs.
+- Run a command in a disposable Linux workspace with `htg sandbox --`, or isolate test commands with `htg verify --sandbox-tests`. Both require Bubblewrap and kernel namespace support.
+- Generate an offline HTML overview of project checks, recent policy decisions and verification runs with `htg readiness --format html`.
+- Reject malformed hook input and incomplete scanner reports. A skipped built-in secret scan no longer appears as a pass.
+- Validate physical MCP project paths, improve repeated CLI flag handling and update the MCP SDK and Zod dependencies.
+- Test the package on Linux, Windows and macOS. Release verification now checks the same archive that GitHub publishes.
+- Add coverage thresholds, 12 tested Semgrep rules, Trivy and dependency audit checks to repository CI.
 
 ## 0.1.3
 

@@ -9,10 +9,10 @@ The [database deletion demo](examples/db-delete-block/) passes a proposed `dropd
 
 ## Try it without connecting an agent
 
-With Node.js 22, 24 or 26, install the [v0.1.3 release](https://github.com/etherman-os/HoldTheGoblin/releases/tag/v0.1.3) from GitHub. The package includes both `htg` and `holdthegoblin`.
+With Node.js 22, 24 or 26, install the [v0.2.0 release](https://github.com/etherman-os/HoldTheGoblin/releases/tag/v0.2.0) from GitHub. The package includes both `htg` and `holdthegoblin`.
 
 ```sh
-npm install --global --ignore-scripts https://github.com/etherman-os/HoldTheGoblin/releases/download/v0.1.3/holdthegoblin-0.1.3.tgz
+npm install --global --ignore-scripts https://github.com/etherman-os/HoldTheGoblin/releases/download/v0.2.0/holdthegoblin-0.2.0.tgz
 htg --version
 ```
 
@@ -61,21 +61,29 @@ Open `.holdthegoblin/latest.html` in a browser or read `.holdthegoblin/latest.md
 
 `wrap` also writes local configuration and updates `.gitignore`. You can use `doctor`, `verify` and `risk assess` without installing any hooks.
 
-## Working from source
+## Review recent activity
 
-The Linux sandbox and the HTML readiness dashboard are on `main`. The v0.1.3 archive predates both. To try them, build a checkout and run its CLI directly.
+After running `htg verify`, generate a local dashboard.
+
+```sh
+htg readiness --format html > .holdthegoblin/readiness.html
+```
+
+Open `.holdthegoblin/readiness.html` to review the project's safeguards and counts from recent local events. Tests and demos can contribute events. The score describes your setup. Review the patch itself separately.
+
+## Run an isolated command on Linux
+
+On a [supported Linux host](docs/SANDBOX.md), `htg sandbox -- npm run typecheck` runs in a disposable workspace without external networking. With `htg verify --sandbox-tests`, only the test commands run there. Git and scanners still run on the host. Both commands stop if Bubblewrap cannot create the sandbox.
+
+## Working from source
 
 ```sh
 git clone https://github.com/etherman-os/HoldTheGoblin.git
 cd HoldTheGoblin
 npm ci --ignore-scripts
 npm run build
-node dist/src/cli.js readiness --verify --format html > .holdthegoblin/readiness.html
+node dist/src/cli.js --version
 ```
-
-Open `.holdthegoblin/readiness.html` to see coverage of the project's safeguards and counts from recent local events. Tests and demos also contribute events. The score describes your setup. Review the patch itself separately.
-
-On a [supported Linux host](docs/SANDBOX.md), `node dist/src/cli.js sandbox -- npm run typecheck` runs in a disposable workspace without external networking. With `verify --sandbox-tests`, only the test commands run there. Git and scanners still run on the host.
 
 ## Further reading
 
