@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added explicit Linux isolation through `sandbox --` and `verify --sandbox-tests`.
+- Added an offline HTML readiness dashboard with aggregate policy and verification activity.
+- Added pinned scanner containers, npm audit and project-level Claude Code PreToolUse wiring.
+- Hardened hook validation, scanner evidence checks and URL redaction on large outputs.
+
 ## 0.1.3
 
 - Added advisory readiness scoring across latest verification evidence, CI gates, hard/advisory agent setup, scanner availability, policy posture, and runtime evidence hygiene through CLI, SDK, and MCP.

@@ -15,7 +15,8 @@ export function redactSensitiveText(value: string): string {
     .replace(/\bnpm_[A-Za-z0-9]{16,}\b/g, 'npm_[redacted]')
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, 'AKIA[redacted]')
     .replace(/\bxox[baprs]-[A-Za-z0-9-]{16,}\b/g, 'xox-[redacted]')
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)([^:/\s]+):([^@\s]+)@/gi, '$1[redacted]@')
+    // Anchor at the delimiter to avoid retrying a greedy URL scheme on every byte of long output.
+    .replace(/(:\/\/)([^:/\s]+):([^@\s]+)@/gi, '$1[redacted]@')
     .replace(new RegExp(String.raw`\b(${CREDENTIAL_KEY}\b\s*:\s*)[^\s'"]{4,}`, 'gi'), '$1[redacted]')
     .replace(new RegExp(String.raw`\b(${CREDENTIAL_KEY}\b\s*[:=]\s*['"])[^'"\n]{4,}(['"])`, 'gi'), '$1[redacted]$2')
     .replace(new RegExp(String.raw`\b(${CREDENTIAL_KEY}\b\s*[:=]\s*)[^\s'"]{4,}`, 'gi'), '$1[redacted]'));

@@ -59,6 +59,26 @@ export function readLatestVerifyResult(root: string): VerifyResult | undefined {
   return undefined;
 }
 
+// Static evidence of the hook configuration only. Never execute a project's settings.
+export function hasClaudePreToolHook(raw: string | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const settings = JSON.parse(raw);
+    const groups = settings?.hooks?.PreToolUse;
+    if (settings?.disableAllHooks || !Array.isArray(groups)) return false;
+    return groups.some((group) => Array.isArray(group?.hooks) &&
+      group.hooks.some((hook: unknown) => {
+        if (!hook || typeof hook !== 'object') return false;
+        const entry = hook as Record<string, unknown>;
+        return entry.type === 'command' && entry.async !== true &&
+          typeof entry.command === 'string' &&
+          /^(?:node\s+(?:"[^"]+"|'[^']+'|\S+)|holdthegoblin|htg)\s+hook\s+claude(?:\s*\|\|\s*exit\s+2)?$/.test(entry.command.trim());
+      }));
+  } catch {
+    return false;
+  }
+}
+
 export function findWorkflowGateEvidence(root: string): WorkflowGateEvidence {
   const workflows = listWorkflowFiles(root);
   const matched: string[] = [];

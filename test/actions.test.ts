@@ -140,3 +140,19 @@ function workflowJobBlock(workflow: string, job: string): string {
   const next = rest.search(/\n  [A-Za-z0-9_-]+:\n/);
   return next >= 0 ? workflow.slice(start, start + 1 + next) : workflow.slice(start);
 }
+
+test('repository requires pinned actions and runs the security gate before publication', () => {
+  const config = JSON.parse(readFileSync('.holdthegoblin/config.json', 'utf8'));
+  assert.equal(config.githubActions.requirePinnedActions, true);
+  for (const [file, job] of [['ci', 'security'], ['publish', 'verify']]) {
+    const block = workflowJobBlock(readFileSync('.github/workflows/' + file + '.yml', 'utf8'), job);
+    assert.match(block, /run: bash scripts\/security-check\.sh/);
+    assert.doesNotMatch(block, /continue-on-error:\s*true/);
+    assert.match(block, /persist-credentials: false/);
+  }
+  const gate = readFileSync('scripts/security-check.sh', 'utf8');
+  assert.equal(gate.match(/@sha256:[0-9a-f]{64}/g)?.length, 2);
+  assert.match(gate, /npm audit --audit-level=high/);
+  assert.match(gate, /--strict --error/);
+  assert.match(gate, /--exit-code 1/);
+});

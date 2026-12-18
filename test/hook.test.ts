@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,4 +118,27 @@ test('claude pre tool hook caps large policy audit payloads', async () => {
 
   const events = readEvents(root, 1);
   assert.match(JSON.stringify(events[0]), /\[truncated\]/);
+});
+
+test('malformed PreToolUse envelopes never authorize a tool call', async () => {
+  const pre = { hook_event_name: 'PreToolUse', tool_name: 'Bash' };
+  for (const input of ['', 'null', '[]', '{}', '0', 'false', JSON.stringify(pre),
+    ...[{}, [], null, { command: 1 }, { command: '  ' }].map((tool_input) => JSON.stringify({ ...pre, tool_input })),
+  ]) {
+    const result = await handleClaudeHook(input);
+    assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, 'deny');
+  }
+});
+
+test('repository Claude hook runs the built CLI from a different working directory', { skip: process.platform === 'win32' }, () => {
+  const { hooks } = JSON.parse(readFileSync('.claude/settings.json', 'utf8'));
+  const [group] = hooks.PreToolUse;
+  const cwd = mkdtempSync(path.join(tmpdir(), 'htg-self-hook-'));
+  assert.ok(group.matcher.split('|').includes('Bash'));
+  const invocation = spawnSync('/bin/sh', ['-c', group.hooks[0].command], {
+    cwd, encoding: 'utf8', env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: process.cwd() },
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', cwd, tool_name: 'Bash', tool_input: { command: 'dropdb demo' } }),
+  });
+  assert.equal(invocation.status, 0, invocation.stderr);
+  assert.equal(JSON.parse(invocation.stdout).hookSpecificOutput.permissionDecision, 'deny');
 });

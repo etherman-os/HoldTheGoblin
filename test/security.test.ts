@@ -192,3 +192,27 @@ test('configuration policy downgrades are explicit warnings or blocking release 
   assert.equal(blocking.find((check) => check.id === 'config:policy-floor')?.status, 'fail');
   assert.equal(isOk(blocking), false);
 });
+
+test('omitted or disabled secret checks never report a pass', () => {
+  for (const enabled of [true, false]) {
+    const config = { ...DEFAULT_CONFIG, security: { ...DEFAULT_CONFIG.security, secretScan: enabled } };
+    const checks = evaluateResults(config, [], [], [], [], { includeSecurity: !enabled });
+    assert.equal(checks.find((item) => item.id === 'security:secrets')?.status, 'warn');
+  }
+});
+
+test('empty, incomplete and malformed scanner evidence blocks a clean verdict', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'htg-invalid-scans-'));
+  for (const [id, payload] of [
+    ['semgrep', ''], ['semgrep', 'null'], ['semgrep', '{"results":[{}]}'],
+    ['semgrep', '{"results":[],"errors":[{"type":"Timeout"}]}'],
+    ['trivy', '{}'], ['trivy', '{"Results":[{"Target":"src","Secrets":[null]}]}'],
+  ]) {
+    const scan = await runSecurityScans(root, DEFAULT_CONFIG, [{
+      id, label: id, command: 'node', argv: [process.execPath, '-e', 'process.stdout.write(process.argv[1])', payload],
+      kind: 'security', required: false, reason: 'fixture',
+    }]);
+    assert.match(scan.skipped.join(' '), /invalid JSON/);
+    assert.equal(isOk(evaluateResults(DEFAULT_CONFIG, [], scan.findings, scan.skipped)), false);
+  }
+});

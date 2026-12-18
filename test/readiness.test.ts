@@ -1,3 +1,4 @@
+import { hasClaudePreToolHook } from '../src/core/readiness-evidence.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -124,3 +125,17 @@ function verifyResult(root: string, ok: boolean, finishedAt: string): VerifyResu
     jsonReportPath: path.join(root, '.holdthegoblin', 'runs', '20260505073000-abc123.json'),
   };
 }
+
+test('readiness counts only synchronous PreToolUse command wiring', () => {
+  const entry = { type: 'command', command: 'htg hook claude' };
+  const group = { hooks: [entry] };
+  assert.equal(hasClaudePreToolHook('{"PreToolUse":"hook claude"'), false);
+  for (const settings of [
+    { note: 'PreToolUse hook claude' },
+    { hooks: { Stop: [group] } },
+    { hooks: { PreToolUse: [group] }, disableAllHooks: true },
+    { hooks: { PreToolUse: [{ hooks: [{ ...entry, async: true }] }] } },
+    { hooks: { PreToolUse: [{ hooks: [{ ...entry, command: 'echo hook claude' }] }] } },
+  ]) assert.equal(hasClaudePreToolHook(JSON.stringify(settings)), false);
+  assert.equal(hasClaudePreToolHook(JSON.stringify({ hooks: { PreToolUse: [group] } })), true);
+});

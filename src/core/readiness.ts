@@ -4,7 +4,7 @@ import { findConfigPolicyDowngrades } from './policy.js';
 import { commandExists } from './runner.js';
 import { verify } from './verify.js';
 import type { GuardMode, VerifyResult } from './types.js';
-import { readLatestVerifyResult, findWorkflowGateEvidence, fileContains, readSmallTextFile, relativeToRoot, type WorkflowGateEvidence } from './readiness-evidence.js';
+import { readLatestVerifyResult, findWorkflowGateEvidence, hasClaudePreToolHook, fileContains, readSmallTextFile, relativeToRoot, type WorkflowGateEvidence } from './readiness-evidence.js';
 
 export type ReadinessStatus = 'release-ready' | 'guarded' | 'partial' | 'at-risk';
 export type ReadinessCheckStatus = 'pass' | 'warn' | 'fail';
@@ -215,7 +215,7 @@ function checkCiGate(evidence: WorkflowGateEvidence): ReadinessCheck {
 
 function checkAgentCoverage(root: string): ReadinessCheck {
   const claudeSettings = readSmallTextFile(path.join(root, '.claude', 'settings.json'));
-  const hardClaude = Boolean(claudeSettings && /hook claude/.test(claudeSettings) && /PreToolUse/.test(claudeSettings));
+  const hardClaude = hasClaudePreToolHook(claudeSettings);
   const agentsRules = readSmallTextFile(path.join(root, 'AGENTS.md'));
   const advisory = {
     cursorRules: fileContains(path.join(root, '.cursor', 'rules', 'holdthegoblin.mdc'), 'holdthegoblin verify'),
@@ -242,8 +242,8 @@ function checkAgentCoverage(root: string): ReadinessCheck {
       score,
       maxScore: 20,
       message: advisoryCount > 0
-        ? 'Claude Code hard hooks and advisory agent assets are installed.'
-        : 'Claude Code hard hooks are installed; no advisory rule assets were found.',
+        ? 'Claude Code PreToolUse wiring and advisory agent assets were detected.'
+        : 'Claude Code PreToolUse wiring was detected. No advisory rules were found.',
       remediation: advisoryCount > 0 ? undefined : 'Run holdthegoblin wrap --agent all . if this project should also guide Cursor, Codex, Warp, or skill-capable agents.',
       evidence: { hardHooks: { claudeCode: hardClaude }, advisory },
     };
@@ -395,16 +395,16 @@ function checkEvidenceHygiene(root: string): ReadinessCheck {
     };
   }
   const lines = gitignore.split(/\r?\n/);
-  const fullRuntimeDirIgnored = lines.includes('.holdthegoblin/') || lines.includes('/.holdthegoblin/');
-  if (fullRuntimeDirIgnored) {
+  const coveringEntry = lines.find((line) => /^\/?\.holdthegoblin\/\*?$/.test(line));
+  if (coveringEntry) {
     return {
       id: 'evidence:hygiene',
       label: 'Evidence hygiene',
       status: 'pass',
       score: 5,
       maxScore: 5,
-      message: 'The .holdthegoblin runtime directory is ignored locally.',
-      evidence: { coveringEntry: '.holdthegoblin/' },
+      message: 'The .gitignore file contains a rule covering runtime evidence.',
+      evidence: { coveringEntry },
     };
   }
   const missing = RUNTIME_IGNORE_ENTRIES.filter((entry) => !lines.includes(entry));

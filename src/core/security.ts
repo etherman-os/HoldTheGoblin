@@ -75,8 +75,8 @@ export async function runSecurityScans(root: string, config: HoldTheGoblinConfig
       commandResults.push(summarizeScannerResult(result));
       continue;
     }
-    if (result.stdout.trim() && !isJson(result.stdout)) {
-      skipped.push(`${command.label} produced invalid JSON output`);
+    if (!validScannerReport(command.id, result.stdout)) {
+      skipped.push(`${command.label} produced invalid JSON or an incomplete scan report`);
       commandResults.push(summarizeScannerResult(result));
       continue;
     }
@@ -284,9 +284,30 @@ function isLockfile(file: string): boolean {
   return /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|Cargo\.lock|poetry\.lock)$/.test(file.replace(/[\\/]+/g, '/'));
 }
 
-function isJson(value: string): boolean {
+function validSeverity(item: unknown, nested?: 'extra'): boolean {
+  if (!item || typeof item !== 'object') return false;
+  const record = item as { extra?: { severity?: unknown }; Severity?: unknown };
+  const severity = nested ? record.extra?.severity : record.Severity;
+  return typeof severity === 'string' && severity.trim().length > 0;
+}
+
+function validScannerReport(id: string, value: string): boolean {
   try {
-    JSON.parse(value);
+    const report = JSON.parse(value);
+    if (!report || typeof report !== 'object' || Array.isArray(report)) return false;
+    if (id === 'semgrep') {
+      return Array.isArray(report.results) &&
+        report.results.every((item: unknown) => validSeverity(item, 'extra')) &&
+        (report.errors === undefined || (Array.isArray(report.errors) && report.errors.length === 0));
+    }
+    if (id === 'trivy') {
+      // Trivy can omit Results when there are no supported targets.
+      if (report.Results === undefined) return report.SchemaVersion === 2 && typeof report.ArtifactName === 'string';
+      return Array.isArray(report.Results) && report.Results.every((row: Record<string, unknown>) =>
+        row && typeof row.Target === 'string' &&
+        ['Vulnerabilities', 'Misconfigurations', 'Secrets'].every((key) =>
+          row[key] === undefined || (Array.isArray(row[key]) && row[key].every((item) => validSeverity(item)))));
+    }
     return true;
   } catch {
     return false;

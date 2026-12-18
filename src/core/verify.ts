@@ -14,6 +14,8 @@ export interface VerifyOptions {
   root: string;
   writeReport?: boolean;
   includeTests?: boolean;
+  /** Isolate test commands only. Git, scanners and reporting still run on the host. */
+  sandboxTests?: boolean;
   includeSecurity?: boolean;
   enforcePolicyFloor?: boolean;
 }
@@ -29,8 +31,9 @@ export async function verify(options: VerifyOptions): Promise<VerifyResult> {
   const changedFiles = await getChangedFiles(options.root);
   const edgeCases = findEdgeCases(options.root, changedFiles);
   const testResults = includeTests
-      ? await runPlannedCommands(detections.testCommands, {
+    ? await runPlannedCommands(detections.testCommands, {
         cwd: options.root,
+        sandbox: options.sandboxTests,
         timeoutMs: config.execution.timeoutMs,
         retries: config.execution.retries,
         env: config.execution.env,
@@ -50,7 +53,7 @@ export async function verify(options: VerifyOptions): Promise<VerifyResult> {
       ...security.skipped.map((item) => `${item}; scanner skipped.`),
     ],
     edgeCases,
-    { enforcePolicyFloor: options.enforcePolicyFloor === true }
+    { enforcePolicyFloor: options.enforcePolicyFloor === true, includeSecurity, requirePassingTests: options.sandboxTests }
   );
   checks.push(...auditWorkflowActionRefs(options.root, config.githubActions));
   const finishedAt = new Date().toISOString();
