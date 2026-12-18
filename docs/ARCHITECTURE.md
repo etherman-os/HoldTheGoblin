@@ -8,6 +8,16 @@ HoldTheGoblin is a local-first verifier with these integration surfaces:
 - Framework adapters: dependency-light LangGraph and CrewAI helpers.
 - Model provider router: local Ollama, Ollama Cloud, OpenAI-compatible endpoints, OpenAI, Groq, OpenRouter, Anthropic, MiniMax, z.ai/GLM, Kimi/Moonshot, and DeepSeek for optional test-plan generation.
 
+## Internal Module Boundaries
+
+- `src/core/sandbox.ts` stages filtered inputs for explicitly isolated Linux commands. The runner owns process lifetimes and output handling. See [sandbox scope](SANDBOX.md).
+- `src/core/dashboard.ts` renders a script-free HTML snapshot from readiness checks and aggregated local events.
+
+- `src/cli/args.ts` parses flags from one argument list, including repeatable values; CLI command handlers remain in `src/cli.ts`.
+- `src/mcp.ts` composes the MCP server; `src/mcp/http.ts` handles HTTP transport and the tool registration modules group project, checkpoint/handoff, policy, and workflow operations.
+- `src/mcp/context.ts` resolves requested project roots and checks physical path containment when a launch root is configured. This is a root-selection guard, not a filesystem or command-execution sandbox.
+- `src/core/readiness-evidence.ts` reads local evidence separately from readiness scoring in `src/core/readiness.ts`.
+
 ## Verification Flow
 
 1. Load defaults or validate `.holdthegoblin/config.json`; invalid config exits non-zero before checks run.

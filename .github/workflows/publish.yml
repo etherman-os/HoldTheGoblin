@@ -60,6 +60,7 @@ jobs:
           fi
 
       - run: npm ci
+      - run: bash scripts/security-check.sh
       - run: npm run release:check
 
   publish:

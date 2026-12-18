@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
+import { sandboxEnvironment, withSandbox } from './sandbox.js';
 import { redactSensitiveText } from './redact.js';
 import type { CommandEnvSummary, CommandResult, PlannedCommand } from './types.js';
 
@@ -6,6 +7,7 @@ export interface RunOptions {
   cwd: string;
   timeoutMs: number;
   retries: number;
+  sandbox?: boolean;
   env?: string[];
 }
 
@@ -66,7 +68,9 @@ export async function runShell(command: PlannedCommand, options: RunOptions): Pr
 
   while (attempts < maxAttempts) {
     attempts += 1;
-    last = await runOnce(command, options, attempts);
+    last = options.sandbox
+      ? await withSandbox(options.cwd, command, (wrapped) => runOnce(wrapped, options, attempts))
+      : await runOnce(command, options, attempts);
     if (last.exitCode === 0 && !last.timedOut) break;
     if (!isRetryable(last)) break;
   }
@@ -84,7 +88,9 @@ function runOnce(command: PlannedCommand, options: RunOptions, attempts: number)
     let timedOut = false;
     let settled = false;
 
-    const childEnv = buildCommandEnvironment(process.env, [...(options.env ?? []), ...(command.env ?? [])]);
+    const childEnv = options.sandbox
+      ? buildCommandEnvironment(sandboxEnvironment)
+      : buildCommandEnvironment(process.env, [...(options.env ?? []), ...(command.env ?? [])]);
     const child = spawnPlannedCommand(command, options.cwd, childEnv.env);
 
     const timer = setTimeout(() => {

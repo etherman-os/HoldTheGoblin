@@ -69,3 +69,23 @@ test('evaluates full tool-call risk for advisory preflight use', () => {
   assert.equal(evaluateToolCallRisk('LS', { path: '.kube' }).decision, 'deny');
   assert.equal(evaluateToolCallRisk('Read', { file_path: 'src/app.ts' }).decision, 'allow');
 });
+
+test('seeded policy checks preserve decisions across path and whitespace variations', () => {
+  let seed = 9347;
+  function pick(items: string[]): string {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return items[(seed >>> 8) % items.length];
+  }
+  for (let i = 0; i < 512; i++) {
+    const sep = pick(['/', '\\', '//']);
+    const prefix = pick(['.', 'app', 'src', 'work tree', 'nested/dir']) + sep;
+    const sensitive = prefix + pick(['.env', '.env.local', '.npmrc', '.netrc', 'id_ed25519', 'test.pem']);
+    const tool = pick(['Read', 'Write', 'Edit', 'Grep']);
+    assert.equal(evaluateToolCallRisk(tool, { file_path: sensitive }).decision, 'deny', sensitive);
+    assert.equal(evaluateToolCallRisk(tool, { file_path: prefix + 'module.ts' }).decision, 'allow');
+    const gap = pick([' ', '  ', '\t', ' \t ']);
+    const command = [pick(['rm', '/bin/rm', 'sudo rm']), pick(['-rf', '-fr', '--recursive --force']), pick(['.', '/', '$HOME'])]
+      .join(gap);
+    assert.equal(evaluateCommandRisk(command).decision, 'deny', command);
+  }
+});

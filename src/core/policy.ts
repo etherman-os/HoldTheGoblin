@@ -2,6 +2,8 @@ import type { CheckResult, CommandResult, EdgeCaseSuggestion, Finding, HoldTheGo
 
 export interface EvaluationOptions {
   enforcePolicyFloor?: boolean;
+  includeSecurity?: boolean;
+  requirePassingTests?: boolean;
 }
 
 export function evaluateResults(
@@ -27,7 +29,7 @@ export function evaluateResults(
 
   const runnableTests = testResults.filter((result) => !result.skipped);
   if (runnableTests.length === 0) {
-    const status = options.enforcePolicyFloor || config.mode === 'strict' || config.failPolicy.failOnMissingTests ? 'fail' : 'warn';
+    const status = options.requirePassingTests || options.enforcePolicyFloor || config.mode === 'strict' || config.failPolicy.failOnMissingTests ? 'fail' : 'warn';
     checks.push({
       id: 'tests:missing',
       label: 'Test coverage gate',
@@ -42,7 +44,7 @@ export function evaluateResults(
     checks.push({
       id: `command:${result.id}`,
       label: result.label,
-      status: failed && config.failPolicy.failOnTestFailure ? 'fail' : failed ? 'warn' : 'pass',
+      status: failed && (options.requirePassingTests || config.failPolicy.failOnTestFailure) ? 'fail' : failed ? 'warn' : 'pass',
       severity: failed ? 'high' : 'info',
       message: failed ? commandFailureMessage(result) : `Command passed: ${result.command}`,
       evidence: {
@@ -64,6 +66,14 @@ export function evaluateResults(
       severity: 'critical',
       message: `${secretFindings.length} credential-like finding(s) detected.`,
       evidence: secretFindings.slice(0, 20),
+    });
+  } else if (!config.security.secretScan || options.includeSecurity === false) {
+    checks.push({
+      id: 'security:secrets',
+      label: 'Secret scan',
+      status: 'warn',
+      severity: 'medium',
+      message: 'Built-in secret scan was skipped.',
     });
   } else {
     checks.push({
@@ -120,7 +130,7 @@ export function evaluateResults(
   }
 
   for (const warning of warnings) {
-    const blocking = /output exceeded .*truncated/i.test(warning);
+    const blocking = /output exceeded .*truncated|invalid JSON or an incomplete scan report/i.test(warning);
     checks.push({
       id: `warning:${warning}`,
       label: blocking ? 'Scanner evidence' : 'Project detection',

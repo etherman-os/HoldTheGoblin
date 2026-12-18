@@ -29,7 +29,7 @@ export function resolveExistingInsideProject(root: string, input: string): strin
 
 export function isInsidePath(root: string, candidate: string): boolean {
   const relative = path.relative(path.resolve(root), path.resolve(candidate));
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  return relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative));
 }
 
 export function assertSafeRelativePath(input: string): string {
