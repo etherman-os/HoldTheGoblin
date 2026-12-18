@@ -51,24 +51,28 @@ test('sandbox isolates writes, network, host paths and environment or refuses ex
     return;
   }
   assert.equal(probe.stdout.trim(), '/work');
-  const guest = sandbox(cwd, 'node', '-e', [
-    "const fs = require('node:fs'), assert = require('node:assert/strict');",
-    "assert.equal(fs.readFileSync('internal-link', 'utf8'), 'original');",
-    "assert.equal(process.env.HTG_TEST_SENTINEL, undefined);",
-    "assert.equal(process.env.HOME, '/tmp');",
-    "assert.equal(process.getuid(), 1000);",
-    "assert.equal(fs.existsSync('.env.fixture'), false);",
-    "assert.equal(fs.existsSync('external-link'), false);",
-    "assert.equal(fs.existsSync(process.argv[1]), false);",
-    "assert.throws(() => fs.writeFileSync('/input/input', 'changed'));",
-    "assert.ok(Object.values(require('node:os').networkInterfaces()).flat().every(i => i.internal));",
-    "console.log(process.argv[2]);",
-  ].join('\n'), outside, 'literal; echo no');
+  // The host's Node may be under a private tool cache outside the guest.
+  // Exercise the boundary with system tools only.
+  const guest = sandbox(cwd, '/bin/sh', '-ec', [
+    'test "$(cat internal-link)" = original',
+    'test -z "$HTG_TEST_SENTINEL"',
+    'test "$HOME" = /tmp',
+    'test "$(id -u)" = 1000',
+    'test ! -e .env.fixture',
+    'test ! -L external-link',
+    'test ! -e "$1"',
+    'if echo changed > /input/input; then exit 90; fi',
+    'test "$(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d "[:space:]")" = lo',
+    'echo "$2"',
+  ].join('\n'), 'check', outside, 'literal; echo no');
   assert.equal(guest.status, 0, guest.stderr);
   assert.equal(guest.stdout.trim(), 'literal; echo no');
   assert.equal(sandbox(cwd, '/bin/sh', '-c', 'exit 19').status, 19);
 
-  writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ scripts: { test: 'echo changed > input' } }));
+  mkdirSync(path.join(cwd, '.holdthegoblin'));
+  writeFileSync(path.join(cwd, '.holdthegoblin', 'config.json'), JSON.stringify({
+    commands: { unknown: ['echo changed > input'] },
+  }));
   const verification = await verify({ root: cwd, sandboxTests: true, includeSecurity: false, writeReport: false });
   assert.equal(verification.ok, true, verification.commandResults[0]?.stderr);
   assert.match(verification.commandResults[0].label, /bubblewrap/);
