@@ -40,3 +40,11 @@ npm run release:check
 Run `npm ci` and `npm run build` in a trusted terminal before opening Claude Code. Review and enable the checked-in PreToolUse hook only after reviewing the checkout. It calls the built CLI through `CLAUDE_PROJECT_DIR`. Build again after source changes. Missing output or a failed hook command exits with code 2. Other hosts must enforce their own policies.
 
 The tracked configuration requires tests and pinned external GitHub Actions. Keep all generated evidence untracked. Run `npm run release:check` and [the Docker security gate](docs/SCANNERS.md#repository-security-gate) before release.
+
+## Release integrity
+
+Run `npm run test:coverage` with Node 22 on Linux for the coverage check. Use `HTG_REQUIRE_SANDBOX=1` to require live isolation as CI does. For a local rehearsal, set `HTG_PACK_OUTPUT` to an absolute, unused `.tgz` path outside the checkout and run `npm run release:check`. The package smoke test exports its tested archive to this path and refuses to overwrite a file.
+
+- CI and release verification share `.github/workflows/package.yml`. The build job produces one installation-tested tarball, uploads it by artifact ID and records its SHA-256 digest. Three fresh runners check the digest before installation and run the CLI, SDK and hook checks.
+- A release requires an annotated version tag pointing to a commit on `main`. Manual runs must start from `main`. The read-only release job additionally runs security scans and the full release check. The publication job downloads the identified artifact, rechecks its digest and checks that the tag object has not changed. It has no source checkout or rebuild step.
+- A retry can reuse an identical GitHub Release asset. An existing asset with different bytes stops the release. npm publication remains opt-in. When enabled, a missing npm token fails the npm step. Never create a tag to test CI.
