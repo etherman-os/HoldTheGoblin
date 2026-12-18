@@ -114,23 +114,40 @@ test('does not follow symlinked workflow directories', (t) => {
   assert.deepEqual(auditWorkflowActionRefs(root), []);
 });
 
-test('publish workflow keeps release checks separate from publish credentials', () => {
+test('release privileges are limited to consuming a verified package', () => {
   const workflow = readFileSync('.github/workflows/publish.yml', 'utf8');
   const verify = workflowJobBlock(workflow, 'verify');
   const publish = workflowJobBlock(workflow, 'publish');
+  const shared = readFileSync('.github/workflows/package.yml', 'utf8');
 
   assert.match(verify, /permissions:\n\s+contents: read/);
-  assert.match(verify, /npm run release:check/);
-  assert.doesNotMatch(verify, /id-token: write/);
-  assert.doesNotMatch(verify, /contents: write/);
-
+  assert.ok(verify.includes('uses: ./.github/workflows/package.yml'));
+  assert.match(verify, /release: true/);
+  assert.doesNotMatch(shared + verify, /: write|secrets\.|secrets: inherit/);
+  assert.match(shared, /git merge-base --is-ancestor/);
+  assert.match(shared, /npm run release:check/);
+  assert.match(shared, /HTG_PACK_OUTPUT:/);
+  assert.match(shared, /actions\/upload-artifact@[a-f0-9]{40}/);
   assert.match(publish, /needs: verify/);
   assert.match(publish, /permissions:\n\s+contents: write\n\s+id-token: write/);
-  assert.match(publish, /persist-credentials: false/);
-  assert.match(publish, /npm ci --ignore-scripts/);
-  assert.match(publish, /npm pack --json --ignore-scripts/);
+  assert.match(publish, /artifact-ids: .*needs\.verify\.outputs\.artifact_id/);
+  assert.match(publish, /digest-mismatch: error/);
   assert.match(publish, /npm publish "\$PACKAGE_FILE" --provenance --access public --ignore-scripts/);
-  assert.doesNotMatch(publish, /npm run release:check/);
+  assert.match(publish, /if: vars\.NPM_PUBLISH_ENABLED == 'true'/);
+  assert.doesNotMatch(publish, /actions\/checkout|npm (ci|install|run|pack)|--clobber|git checkout/);
+});
+
+test('CI covers supported Linux runtimes and installs one artifact on three OSes', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const shared = readFileSync('.github/workflows/package.yml', 'utf8');
+  assert.match(ci, /node-version: \[22\.x, 24\.x, 26\.x\]/);
+  assert.match(ci, /test:coverage/);
+  assert.match(ci, /HTG_REQUIRE_SANDBOX: '1'/);
+  assert.ok(ci.includes('uses: ./.github/workflows/package.yml'));
+  assert.match(shared, /os: \[ubuntu-latest, macos-latest, windows-latest\]/);
+  assert.match(shared, /npm install .*\.\/holdthegoblin.tgz/);
+  assert.match(shared, /artifact-ids: .*needs\.build\.outputs\.artifact_id/);
+  assert.match(shared, /digest-mismatch: error/);
 });
 
 function workflowJobBlock(workflow: string, job: string): string {
@@ -144,7 +161,7 @@ function workflowJobBlock(workflow: string, job: string): string {
 test('repository requires pinned actions and runs the security gate before publication', () => {
   const config = JSON.parse(readFileSync('.holdthegoblin/config.json', 'utf8'));
   assert.equal(config.githubActions.requirePinnedActions, true);
-  for (const [file, job] of [['ci', 'security'], ['publish', 'verify']]) {
+  for (const [file, job] of [['ci', 'security'], ['package', 'build']]) {
     const block = workflowJobBlock(readFileSync('.github/workflows/' + file + '.yml', 'utf8'), job);
     assert.match(block, /run: bash scripts\/security-check\.sh/);
     assert.doesNotMatch(block, /continue-on-error:\s*true/);
@@ -153,6 +170,7 @@ test('repository requires pinned actions and runs the security gate before publi
   const gate = readFileSync('scripts/security-check.sh', 'utf8');
   assert.equal(gate.match(/@sha256:[0-9a-f]{64}/g)?.length, 2);
   assert.match(gate, /npm audit --audit-level=high/);
-  assert.match(gate, /--strict --error/);
+  assert.match(gate, /--test --strict/);
+  assert.match(gate, /--strict --error src scripts integrations examples/);
   assert.match(gate, /--exit-code 1/);
 });

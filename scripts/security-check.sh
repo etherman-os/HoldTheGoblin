@@ -9,7 +9,9 @@ options=(--rm --cap-drop ALL --security-opt no-new-privileges --volume "$PWD:/sr
 
 npm audit --audit-level=high
 docker run "${options[@]}" --network none "$semgrep" semgrep scan \
-  --metrics=off --disable-version-check --config .github/semgrep.yml --strict --error src scripts
+  --metrics=off --disable-version-check --test --strict --config .github/semgrep test/fixtures/semgrep
+docker run "${options[@]}" --network none "$semgrep" semgrep scan \
+  --metrics=off --disable-version-check --config .github/semgrep --strict --error src scripts integrations examples
 docker run "${options[@]}" "$trivy" fs --no-progress --exit-code 1 \
   --scanners vuln,misconfig,secret --include-dev-deps --severity HIGH,CRITICAL \
   --skip-dirs .git --skip-dirs node_modules --skip-dirs dist --skip-dirs .holdthegoblin .

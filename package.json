@@ -44,6 +44,7 @@
     "build": "node scripts/clean-dist.mjs && tsc",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test --test-concurrency=1 dist/test/*.test.js",
+    "test:coverage": "npm run build && node --experimental-test-coverage --test-coverage-include=dist/src/**/*.js --test-coverage-lines=85 --test-coverage-branches=73 --test-coverage-functions=88 --test --test-concurrency=1 dist/test/*.test.js",
     "smoke": "npm run build && node scripts/smoke.mjs",
     "package:smoke": "npm run build && node scripts/package-smoke.mjs",
     "demo:db-delete": "npm run build && node examples/db-delete-block/demo.mjs",

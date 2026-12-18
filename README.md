@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/etherman-os/HoldTheGoblin/actions/workflows/ci.yml/badge.svg)](https://github.com/etherman-os/HoldTheGoblin/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
+[![Node](https://img.shields.io/badge/node-22%20%7C%2024%20%7C%2026-brightgreen.svg)](package.json)
 
 **Stops unsafe coding agents before they call it done.**
 
@@ -364,7 +364,9 @@ npm run release:check
 npm pack --dry-run
 ```
 
-CI runs the same checks on Node 20 and 22.
+CI runs the full Linux test suite with live sandbox checks on Node 22, 24 and 26. On Node 22, `npm run test:coverage` enforces 85% line, 73% branch and 88% function coverage of the compiled application code loaded during the tests. The package engine range retains compatibility with older installations. Use a maintained Node release for development.
+
+Every pull request also builds a tarball and tests installation, the command-line tools, the SDK and the blocking hook on Linux, macOS and Windows. See [release checks](CONTRIBUTING.md#release-integrity) and [scanner configuration](docs/SCANNERS.md#repository-security-gate).
 
 Project docs:
 
