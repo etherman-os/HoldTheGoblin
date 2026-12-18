@@ -50,7 +50,7 @@ export async function verify(options: VerifyOptions): Promise<VerifyResult> {
       ...security.skipped.map((item) => `${item}; scanner skipped.`),
     ],
     edgeCases,
-    { enforcePolicyFloor: options.enforcePolicyFloor === true }
+    { enforcePolicyFloor: options.enforcePolicyFloor === true, includeSecurity }
   );
   checks.push(...auditWorkflowActionRefs(options.root, config.githubActions));
   const finishedAt = new Date().toISOString();

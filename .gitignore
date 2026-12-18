@@ -1,6 +1,7 @@
 node_modules/
 dist/
-.holdthegoblin/
+.holdthegoblin/*
+!.holdthegoblin/config.json
 *.tgz
 npm-debug.log*
 yarn-debug.log*

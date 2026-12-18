@@ -2,6 +2,7 @@ import type { CheckResult, CommandResult, EdgeCaseSuggestion, Finding, HoldTheGo
 
 export interface EvaluationOptions {
   enforcePolicyFloor?: boolean;
+  includeSecurity?: boolean;
 }
 
 export function evaluateResults(
@@ -65,6 +66,14 @@ export function evaluateResults(
       message: `${secretFindings.length} credential-like finding(s) detected.`,
       evidence: secretFindings.slice(0, 20),
     });
+  } else if (!config.security.secretScan || options.includeSecurity === false) {
+    checks.push({
+      id: 'security:secrets',
+      label: 'Secret scan',
+      status: 'warn',
+      severity: 'medium',
+      message: 'Built-in secret scan was skipped.',
+    });
   } else {
     checks.push({
       id: 'security:secrets',
@@ -120,7 +129,7 @@ export function evaluateResults(
   }
 
   for (const warning of warnings) {
-    const blocking = /output exceeded .*truncated/i.test(warning);
+    const blocking = /output exceeded .*truncated|invalid JSON or an incomplete scan report/i.test(warning);
     checks.push({
       id: `warning:${warning}`,
       label: blocking ? 'Scanner evidence' : 'Project detection',

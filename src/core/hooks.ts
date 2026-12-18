@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { z } from 'zod';
 import { findGitRoot } from './git.js';
 import { renderMarkdownReport } from './output.js';
 import { auditPolicyDecision, evaluateToolCallPreflight } from './preflight.js';
@@ -121,10 +122,28 @@ function renderAgentContext(result: Awaited<ReturnType<typeof verify>>): string 
   return report.length > 9000 ? `${report.slice(0, 9000)}\n\nFull report: ${result.reportPath}` : report;
 }
 
+const toolFields = z.object({
+  tool_name: z.string().trim().min(1),
+  tool_input: z.record(z.string(), z.unknown()),
+});
+
+const hookSchema = z.object({
+  hook_event_name: z.string().trim().min(1),
+  cwd: z.string().min(1).optional(),
+  stop_hook_active: z.boolean().optional(),
+  tool_calls: z.array(toolFields.partial()).optional(),
+}).passthrough().refine((event) => {
+  if (event.hook_event_name !== 'PreToolUse') return true;
+  const tool = toolFields.safeParse(event);
+  if (!tool.success) return false;
+  const { tool_name, tool_input } = tool.data;
+  return tool_name !== 'Bash' || (typeof tool_input.command === 'string' && tool_input.command.trim().length > 0);
+});
+
 function parseHookInput(stdin: string): HookInput | undefined {
-  if (!stdin.trim()) return {};
   try {
-    return JSON.parse(stdin) as HookInput;
+    const parsed = hookSchema.safeParse(JSON.parse(stdin));
+    return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
   }
