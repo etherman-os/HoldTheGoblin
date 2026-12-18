@@ -1,13 +1,14 @@
-# GitHub Actions Gate
+# Check a pull request with HoldTheGoblin
 
-Copy `holdthegoblin-verify.yml` into `.github/workflows/holdthegoblin.yml` in a downstream repository.
+Copy [the workflow](holdthegoblin-verify.yml) into `.github/workflows/holdthegoblin.yml` in the repository you want to check. Run it once and select the `verify` check in your branch rules if a failure should block merging.
 
-The workflow validates `.holdthegoblin/config.json` and runs `holdthegoblin verify` on pull requests. It is a CI gate: failed tests, blocking secret findings, blocking scanner findings, and strict policy failures fail the pull request check.
+The workflow downloads the [v0.1.3 GitHub release](https://github.com/etherman-os/HoldTheGoblin/releases/tag/v0.1.3) and checks the archive against a pinned SHA-256 digest. Update the release URL and digest together. Node runs the verifier even if your project uses another language.
 
-The verify step passes `--github-step-summary`, which appends a concise Markdown summary to the GitHub Actions run page through `GITHUB_STEP_SUMMARY`. It also passes `--github-annotations`, which emits escaped workflow command annotations for failed checks, failed commands, warnings/skips, and scanner findings. Both are report-only output; they do not change enforcement. The workflow also uploads `.holdthegoblin/latest.md`, `.holdthegoblin/latest.html`, and immutable run reports as the `holdthegoblin-evidence` artifact.
+## Adapt the workflow
 
-Semgrep and Trivy are optional external CLIs. Install them in earlier workflow steps if the repository should use those scanners; otherwise HoldTheGoblin reports them as skipped, not passed.
+1. Replace the npm dependency step if your project uses another package manager. The example disables installation scripts. Review any scripts your build requires before enabling them.
+2. Add [Semgrep and Trivy](../../docs/SCANNERS.md) before verification if you need those checks. By default the verifier reports missing scanners as skipped.
+3. Review the [project policy](../../docs/CONFIG.md). To fail a run that finds no tests, set `failPolicy.failOnMissingTests` to `true`.
+4. Decide whether the reports belong in CI artifacts. The example keeps the latest Markdown and HTML reports for seven days. Remove the upload step for sensitive projects.
 
-The workflow includes commented Semgrep and Trivy setup recipes. Replace placeholder versions with reviewed pins before enabling them. For Trivy, review Aqua's current advisory status and avoid floating action tags in security-sensitive CI.
-
-For non-npm projects, keep the Node setup step because HoldTheGoblin runs on Node, then add the project dependency setup commands needed by the repository before the verify step.
+The job runs code from the pull request. It uses a read-only repository token and does not need deployment credentials. The exit code of `htg verify` determines whether the verification step passes. Annotations and the step summary help reviewers locate the failure.

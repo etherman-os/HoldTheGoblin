@@ -1,7 +1,7 @@
 {
   "name": "holdthegoblin",
   "version": "0.1.3",
-  "description": "Evidence-gated verifier for AI coding agents.",
+  "description": "Check proposed commands and run project tests for AI coding agents.",
   "type": "module",
   "packageManager": "npm@10.9.7",
   "repository": {
